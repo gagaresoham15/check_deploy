@@ -6,7 +6,7 @@ from datetime import datetime
 
 class MailService:
     """
-    Mailer service to generate and send chat summaries via email.
+    Mailer service to send emails and chat summaries.
     """
 
     def __init__(self, smtp_server, smtp_port, email_user, email_password):
@@ -44,10 +44,30 @@ For any clarifications, please contact the HR department.
 """
         return summary
 
+    def send_mail(self, to_email: str, subject: str, body: str) -> bool:
+        """Send a normal email"""
+        try:
+            msg = MIMEMultipart()
+            msg["From"] = self.email_user
+            msg["To"] = to_email
+            msg["Subject"] = subject
+
+            msg.attach(MIMEText(body, "plain"))
+
+            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
+                server.starttls()
+                server.login(self.email_user, self.email_password)
+                server.sendmail(self.email_user, to_email, msg.as_string())
+
+            print(f"✅ Mail sent to {to_email}")
+            return True
+        except Exception as e:
+            print(f"❌ Error sending mail: {e}")
+            return False
+
     def send_summary_email(self, recipient_email: str, summary: str) -> bool:
         """Send the chat summary via email"""
         try:
-            # Create email message
             msg = MIMEMultipart()
             msg['From'] = self.email_user
             msg['To'] = recipient_email
@@ -55,12 +75,12 @@ For any clarifications, please contact the HR department.
 
             msg.attach(MIMEText(summary, 'plain'))
 
-            # Send email
             with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
                 server.starttls()
                 server.login(self.email_user, self.email_password)
                 server.sendmail(self.email_user, recipient_email, msg.as_string())
 
+            print(f"✅ Summary email sent to {recipient_email}")
             return True
 
         except Exception as e:
