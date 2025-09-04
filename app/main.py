@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from app.kb_loader import KnowledgeBase
 from app.chat_agent import ChatAgent
 from app.mailer import MailService
+from app.voice_service import speak_text   # ⬅️ Import voice support
 import re
 import os
 from dotenv import load_dotenv
@@ -23,6 +24,7 @@ chat_history: list[dict] = []
 
 class Query(BaseModel):
     question: str
+    voice: bool = False   # ⬅️ New optional parameter
 
 
 def extract_email(text: str):
@@ -37,6 +39,10 @@ def ask_question(query: Query):
     response = chat_agent.get_response(query.question)
     chat_history.append({"user": query.question, "bot": response})
     print(f"Q: {query.question}\nA: {response}\n")  # Console log
+
+    # 🔊 If voice flag is True → speak response
+    if query.voice:
+        speak_text(response)
 
     # If query contains email → send summary
     email = extract_email(query.question)
