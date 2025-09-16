@@ -2,7 +2,7 @@
 import os
 import json
 import google.generativeai as genai
-from typing import List, Dict
+from typing import List, Dict, Any
 
 # Import calendar tool
 from app.check_availability import check_availability
@@ -50,10 +50,15 @@ Please provide a helpful and accurate response:
             search_results = self.kb.search(user_query, n_results=3)
 
             context = ""
-            if search_results["documents"]:
-                for i, doc in enumerate(search_results["documents"]):
-                    source = search_results["metadatas"][i].get("source", "Unknown")
-                    context += f"Source: {source}\nContent: {doc}\n\n"
+            if search_results and "documents" in search_results:
+                docs = search_results["documents"]
+                metas = search_results.get("metadatas", [{}] * len(docs))
+
+                # docs is usually List[List[str]]
+                for i, doc_list in enumerate(docs):
+                    for j, doc in enumerate(doc_list):
+                        source = metas[i][j].get("source", "Unknown") if isinstance(metas[i], list) else metas[i].get("source", "Unknown")
+                        context += f"Source: {source}\nContent: {doc}\n\n"
 
             # Step 2: Build prompt
             prompt = self.system_prompt.format(
@@ -64,27 +69,33 @@ Please provide a helpful and accurate response:
             # Step 3: Ask Gemini
             response = self.model.generate_content(prompt)
 
-            # Step 4: Check if model triggered a tool call
+            # Step 4: Try extracting tool call
             fc = None
             try:
-                fc = response.candidates[0].content.parts[0].function_call
+                parts = response.candidates[0].content.parts
+                for part in parts:
+                    if hasattr(part, "function_call") and part.function_call:
+                        fc = part.function_call
+                        break
             except Exception:
                 pass
 
             if fc:
-                args = dict(fc.args)
+                # ✅ Extract tool args safely
+                args = {k: v for k, v in dict(fc.args).items()}
                 tool_result = check_availability(**args)
 
-                # Re-ask Gemini to convert tool output into natural language
+                # Re-ask Gemini to explain result
                 final_response = self.model.generate_content(f"""
                 Tool `{fc.name}` executed.
                 Result: {json.dumps(tool_result)}
 
                 Please explain the result clearly in natural language for the user.
                 """)
-                return final_response.text
+                return getattr(final_response, "text", "I executed the tool, but couldn’t explain the result.")
 
-            return response.text if response.text else "Sorry, I couldn't generate a response."
+            # Normal response
+            return getattr(response, "text", None) or "Sorry, I couldn't generate a response."
 
         except Exception as e:
             return f"Error occurred: {str(e)}"
