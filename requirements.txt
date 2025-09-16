@@ -14,3 +14,23 @@ google-generativeai
 requests
 pygame
  
+
+pydantic
+sqlalchemy
+
+
+
+ fastapi
+uvicorn
+sqlalchemy
+pydantic[email]
+python-dotenv
+google-api-python-client
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+smtplib-client
+python-dateutil
+zoneinfo; python_version < "3.9"
+google-generativeai
+pytz
